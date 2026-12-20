@@ -18,7 +18,7 @@ const DEMO_EVENTS: Event[] = [
     time: '19:30:00',
     location: 'Pfarrkirche Petersthal',
     description:
-      'Festliche Blasmusik, Weisen und Weihnachtslieder zum Mitsingen.\nEintritt frei – Spenden erbeten.',
+      'Festliche Blasmusik, Weisen und Weihnachtslieder zum Mitsingen.\nEintritt frei, Spenden erbeten.',
     organizer_club_slug: 'musikkapelle-petersthal',
     flyer_url: '/demo/flyers/weihnachtskonzert.jpg',
   },

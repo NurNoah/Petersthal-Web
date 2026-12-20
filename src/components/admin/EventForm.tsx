@@ -240,7 +240,7 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
       if (filled.length > 0) {
         toast({
           title: 'Flyer ausgelesen',
-          description: `${filled.map((field) => FIELD_LABELS[field]).join(', ')} automatisch eingetragen – bitte kurz prüfen.`,
+          description: `${filled.map((field) => FIELD_LABELS[field]).join(', ')} automatisch eingetragen. Bitte kurz prüfen.`,
         });
       }
     } catch (error) {
@@ -432,7 +432,7 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
             </span>
             <span className="font-medium">Flyer hierher ziehen oder auswählen</span>
             <span className="max-w-sm text-xs text-muted-foreground">
-              JPG, PNG, WebP oder PDF. Leere Felder werden automatisch aus dem Flyer ausgefüllt – die Texterkennung läuft direkt im Browser.
+              JPG, PNG, WebP oder PDF. Leere Felder werden automatisch aus dem Flyer ausgefüllt. Die Texterkennung läuft direkt im Browser.
             </span>
             {uploadStatus === 'error' && uploadError && (
               <span className="text-xs font-medium text-destructive">{uploadError}</span>
@@ -531,9 +531,12 @@ function FlyerUploadStatus({ status, error }: { status: UploadStatus; error: str
   }
   if (status === 'error') {
     return (
-      <p className="flex items-start gap-1.5 font-medium text-destructive">
-        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {error ?? 'Upload fehlgeschlagen.'}
-      </p>
+      <div className="space-y-0.5">
+        <p className="flex items-start gap-1.5 font-medium text-destructive">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {error ?? 'Upload fehlgeschlagen.'}
+        </p>
+        <p className="pl-5 text-muted-foreground">Der Flyer wird beim Speichern nicht übernommen.</p>
+      </div>
     );
   }
   return null;
@@ -557,13 +560,13 @@ function FlyerOcrStatus({ ocr }: { ocr: OcrState }) {
       <p className="flex items-start gap-1.5 text-primary">
         <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
-          {ocr.filled.length} {ocr.filled.length === 1 ? 'Feld' : 'Felder'} aus dem Flyer übernommen – bitte prüfen.
+          {ocr.filled.length} {ocr.filled.length === 1 ? 'Feld' : 'Felder'} aus dem Flyer übernommen. Bitte prüfen.
         </span>
       </p>
     ) : ocr.found > 0 ? (
-      <p className="text-muted-foreground">Alle erkannten Angaben sind schon ausgefüllt – es wurde nichts überschrieben.</p>
+      <p className="text-muted-foreground">Alle erkannten Angaben sind schon ausgefüllt, es wurde nichts überschrieben.</p>
     ) : (
-      <p className="text-muted-foreground">Keine Angaben erkannt – bitte die Felder selbst ausfüllen.</p>
+      <p className="text-muted-foreground">Keine Angaben erkannt. Bitte die Felder selbst ausfüllen.</p>
     );
   }
   if (ocr.status === 'error') {

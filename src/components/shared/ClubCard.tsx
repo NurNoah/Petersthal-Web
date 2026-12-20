@@ -15,7 +15,7 @@ export function ClubCard({ club }: ClubCardProps) {
     <Link
       href={`/vereine/${club.slug}`}
       className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      aria-label={`${club.name.trim()} – mehr erfahren`}
+      aria-label={`${club.name.trim()}: mehr erfahren`}
     >
       <Card className="overflow-hidden h-full flex flex-col text-left transition-all duration-300 group-hover:shadow-lg group-hover:-translate-y-0.5">
         <div className="relative h-48 w-full overflow-hidden">

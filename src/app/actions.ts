@@ -13,7 +13,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const DEMO_EVENT_MESSAGE =
-  'Fehler: Das ist ein lokaler Beispiel-Termin – er wird nicht in der Datenbank gespeichert.';
+  'Fehler: Das ist ein lokaler Beispiel-Termin. Er wird nicht in der Datenbank gespeichert.';
 
 const MIGRATION_HINT =
   'Bitte die SQL-Migration supabase/migrations/20261220120000_event_flyers.sql im Supabase SQL-Editor ausführen.';
@@ -297,11 +297,12 @@ export async function createFlyerUploadAction(): Promise<FlyerUploadTicket> {
     const { data, error } = await supabase.storage.from(FLYER_BUCKET).createSignedUploadUrl(path);
 
     if (error || !data) {
-      const notFound = /not found/i.test(error?.message ?? '');
+      // Supabase answers a missing bucket with "Bucket not found" or "The related resource does not exist"
+      const notFound = /not found|does not exist/i.test(error?.message ?? '');
       return {
         ok: false,
         message: notFound
-          ? `Der Speicher für Flyer existiert noch nicht. ${MIGRATION_HINT}`
+          ? `Der Speicher für Flyer ist noch nicht eingerichtet. ${MIGRATION_HINT}`
           : `Upload nicht möglich: ${error?.message ?? 'Unbekannter Fehler'}`,
       };
     }
