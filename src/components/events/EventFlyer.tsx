@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { Calendar as CalendarIcon, ChevronDown, Clock, MapPin, Maximize2 } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Calendar as CalendarIcon, ChevronDown, Clock, MapPin, Maximize2, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -124,6 +125,53 @@ export function FlyerAmbient({ src, muted }: { src: string; muted?: boolean }) {
   );
 }
 
+/**
+ * The flyer on its own across the whole screen (same page, no new tab).
+ * Closes with the X in the corner, a click next to the flyer, or Escape.
+ * Opened from the details dialog, so it is a nested dialog on top of it.
+ */
+function FlyerFullscreen({
+  src,
+  alt,
+  open,
+  onOpenChange,
+}: {
+  src: string;
+  alt: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        {/* above the site-wide snowfall (z-index 9999), so nothing covers the flyer */}
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-3 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-10"
+          // the content fills the screen, so "outside" is everything around the flyer
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onOpenChange(false);
+          }}
+        >
+          <DialogPrimitive.Title className="sr-only">{alt}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">
+            Flyer im Vollbild. Schließen mit dem X, mit Escape oder mit einem Klick neben den Flyer.
+          </DialogPrimitive.Description>
+          {/* the original file: sharp enough to read the small print */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={alt} className="max-h-full max-w-full rounded-sm object-contain shadow-2xl" />
+          <DialogPrimitive.Close
+            aria-label="Vollbild schließen"
+            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-5 sm:top-5"
+          >
+            <X className="h-5 w-5" />
+          </DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
 export function EventDetailsDialog({
   event,
   open,
@@ -139,6 +187,7 @@ export function EventDetailsDialog({
   const flyerFormat = getFlyerFormat(event.flyer_url);
   // Querformat: flyer across the top, details below. Hochformat: flyer left, details right.
   const landscape = Boolean(event.flyer_url) && flyerFormat.orientation === 'landscape';
+  const [fullscreen, setFullscreen] = React.useState(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -152,25 +201,40 @@ export function EventDetailsDialog({
           {event.flyer_url && (
             <div className="relative flex items-center justify-center overflow-hidden bg-neutral-900 p-4 sm:p-6">
               <Image src={event.flyer_url} alt="" fill sizes="50vw" className="scale-110 object-cover opacity-40 blur-2xl" aria-hidden />
-              <Image
-                src={event.flyer_url}
-                alt={`Flyer: ${event.title}`}
-                width={flyerFormat.width ?? 1200}
-                height={flyerFormat.height ?? 1600}
-                sizes={landscape ? '(min-width: 896px) 896px, 100vw' : '(min-width: 768px) 55vw, 100vw'}
-                className={cn(
-                  'relative h-auto w-auto rounded-sm object-contain shadow-2xl',
-                  landscape ? 'max-h-[58vh] md:max-h-[62vh]' : 'max-h-[60vh] md:max-h-[84vh]'
-                )}
-                priority
-              />
+              <button
+                type="button"
+                onClick={() => setFullscreen(true)}
+                aria-label="Flyer im Vollbild öffnen"
+                title="Vollbild"
+                className="group/full relative cursor-zoom-in rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900"
+              >
+                <Image
+                  src={event.flyer_url}
+                  alt={`Flyer: ${event.title}`}
+                  width={flyerFormat.width ?? 1200}
+                  height={flyerFormat.height ?? 1600}
+                  sizes={landscape ? '(min-width: 896px) 896px, 100vw' : '(min-width: 768px) 55vw, 100vw'}
+                  className={cn(
+                    'block h-auto w-auto rounded-sm object-contain shadow-2xl',
+                    landscape ? 'max-h-[58vh] md:max-h-[62vh]' : 'max-h-[60vh] md:max-h-[84vh]'
+                  )}
+                  priority
+                />
+                <span
+                  aria-hidden
+                  className="absolute bottom-2.5 right-2.5 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm transition-transform duration-200 group-hover/full:scale-110 group-focus-visible/full:scale-110"
+                >
+                  <Maximize2 className="h-[18px] w-[18px]" />
+                </span>
+              </button>
+              <FlyerFullscreen src={event.flyer_url} alt={`Flyer: ${event.title}`} open={fullscreen} onOpenChange={setFullscreen} />
             </div>
           )}
           <div
             className={cn(
               'flex flex-col gap-5 p-6 md:p-8',
               landscape
-                ? 'md:grid md:grid-cols-[minmax(0,1fr)_17rem] md:grid-rows-[auto_1fr] md:items-start md:gap-x-10 md:gap-y-4'
+                ? 'md:grid md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-[auto_1fr] md:items-start md:gap-x-10 md:gap-y-4'
                 : 'md:max-h-[92vh] md:overflow-y-auto'
             )}
           >
