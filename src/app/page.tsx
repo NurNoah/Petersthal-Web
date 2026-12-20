@@ -23,6 +23,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { EventFlyerPreview, FlyerAmbient } from '@/components/events/EventFlyer';
 import { cn } from '@/lib/utils';
 import { withDemoEvents } from '@/lib/demo-events';
+import { getFlyerFormat } from '@/lib/flyer/format';
 import { Badge } from '@/components/ui/badge';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Line, LineChart, YAxis } from 'recharts';
@@ -470,6 +471,8 @@ function UpcomingEventsWidget() {
           upcomingEvents.map(event => {
             const formattedTime = event.time ? event.time.substring(0, 5) : null;
             const isTodayEvent = isToday(parseISO(event.date));
+            // Querformat flyers sit above the text on phones and beside it from `sm` on
+            const landscapeFlyer = Boolean(event.flyer_url) && getFlyerFormat(event.flyer_url).orientation === 'landscape';
             return (
               <Card
                 key={event.id}
@@ -479,9 +482,16 @@ function UpcomingEventsWidget() {
                 )}
               >
                 {event.flyer_url && <FlyerAmbient src={event.flyer_url} />}
-                <div className="relative flex items-start gap-3 p-4 sm:gap-4 sm:p-6">
-                  {event.flyer_url && <EventFlyerPreview event={event} size="sm" tilt={-2.5} className="self-center" />}
-                  <div className="min-w-0 flex-1">
+                <div className={cn('relative flex items-start gap-3 p-4 sm:flex-row sm:gap-4 sm:p-6', landscapeFlyer && 'flex-col')}>
+                  {event.flyer_url && (
+                    <EventFlyerPreview
+                      event={event}
+                      size="sm"
+                      tilt={-2.5}
+                      className={landscapeFlyer ? 'sm:self-center' : 'self-center'}
+                    />
+                  )}
+                  <div className={cn('min-w-0 flex-1', landscapeFlyer && 'self-stretch')}>
                     <CardTitle className="text-xl leading-tight hyphens-auto break-words">
                       {event.title}
                     </CardTitle>

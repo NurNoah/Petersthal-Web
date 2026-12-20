@@ -14,6 +14,7 @@ import { Lock } from 'lucide-react';
 import { DeleteEventButton } from '@/components/admin/DeleteEventButton';
 import { EditEventButton } from '@/components/admin/EditEventButton';
 import { todayInPetersthal } from '@/lib/event-dates';
+import { getFlyerFormat, ORIENTATION_LABEL } from '@/lib/flyer/format';
 import type { Event } from '@/lib/types';
 import { withDemoEvents } from '@/lib/demo-events';
 import { cn } from '@/lib/utils';
@@ -58,14 +59,16 @@ function EventTable({ events, past }: { events: Event[]; past?: boolean }) {
                       <img
                         src={event.flyer_url}
                         alt=""
+                        title={`Flyer im ${ORIENTATION_LABEL[getFlyerFormat(event.flyer_url).orientation]}`}
                         className={cn(
-                          'h-12 w-9 shrink-0 rounded-sm object-cover object-top shadow ring-1 ring-black/5',
+                          'shrink-0 rounded-sm object-cover object-top shadow ring-1 ring-black/5',
+                          getFlyerFormat(event.flyer_url).orientation === 'landscape' ? 'h-9 w-12 my-1.5' : 'h-12 w-9 mx-1.5',
                           past && 'grayscale opacity-70'
                         )}
                         loading="lazy"
                       />
                     ) : (
-                      <span className="h-12 w-9 shrink-0 rounded-sm border border-dashed" aria-hidden />
+                      <span className="mx-1.5 h-12 w-9 shrink-0 rounded-sm border border-dashed" aria-hidden />
                     )}
                     <span>{event.title}</span>
                   </div>

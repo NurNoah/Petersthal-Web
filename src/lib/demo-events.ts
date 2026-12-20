@@ -20,7 +20,7 @@ const DEMO_EVENTS: Event[] = [
     description:
       'Festliche Blasmusik, Weisen und Weihnachtslieder zum Mitsingen.\nEintritt frei, Spenden erbeten.',
     organizer_club_slug: 'musikkapelle-petersthal',
-    flyer_url: '/demo/flyers/weihnachtskonzert.jpg',
+    flyer_url: '/demo/flyers/weihnachtskonzert-1240x1754.jpg',
   },
   {
     id: 'demo-christbaumversteigerung',
@@ -30,7 +30,7 @@ const DEMO_EVENTS: Event[] = [
     location: 'Feuerwehrhaus Petersthal',
     description: 'Mit Glühwein, Barbetrieb und Tombola.',
     organizer_club_slug: 'feuerwehr-petersthal',
-    flyer_url: '/demo/flyers/christbaumversteigerung.jpg',
+    flyer_url: '/demo/flyers/christbaumversteigerung-1754x1240.jpg',
   },
   {
     id: 'demo-kinderfasching',
@@ -40,7 +40,7 @@ const DEMO_EVENTS: Event[] = [
     location: 'Dorfstadl Petersthal',
     description: 'Kostümprämierung, Spiele und Krapfen. Eintritt frei für alle Kinder!',
     organizer_club_slug: 'kljb-petersthal',
-    flyer_url: '/demo/flyers/kinderfasching.jpg',
+    flyer_url: '/demo/flyers/kinderfasching-1240x1754.jpg',
   },
   {
     id: 'demo-jahreshauptversammlung',

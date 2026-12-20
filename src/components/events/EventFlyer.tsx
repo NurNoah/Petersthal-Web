@@ -11,19 +11,29 @@ import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { clubs } from '@/lib/data';
 import type { Event } from '@/lib/types';
+import { getFlyerFormat, thumbnailRatio, type FlyerOrientation } from '@/lib/flyer/format';
 import { cn } from '@/lib/utils';
 
-const THUMB_SIZES = {
-  sm: 'w-[6.5rem] sm:w-24',
-  md: 'w-20 sm:w-28',
-  lg: 'w-36 sm:w-44',
-} as const;
+type ThumbSize = 'sm' | 'md' | 'lg';
 
-const THUMB_IMAGE_SIZES = { sm: '104px', md: '112px', lg: '176px' } as const;
+/** Querformat: above the text on phones, beside it from `sm` on; about as tall as a Hochformat flyer. */
+const THUMB_SIZES: Record<FlyerOrientation, Record<ThumbSize, string>> = {
+  portrait: { sm: 'w-[6.5rem] sm:w-24', md: 'w-20 sm:w-28', lg: 'w-36 sm:w-44' },
+  landscape: { sm: 'w-48 sm:w-40', md: 'w-48 sm:w-52', lg: 'w-52 sm:w-64' },
+};
+
+const THUMB_IMAGE_SIZES: Record<FlyerOrientation, Record<ThumbSize, string>> = {
+  portrait: { sm: '104px', md: '112px', lg: '176px' },
+  landscape: { sm: '192px', md: '208px', lg: '256px' },
+};
+
+const TAPE =
+  'absolute top-0 h-3.5 rounded-[1px] bg-amber-50/80 shadow-[0_1px_2px_rgba(0,0,0,0.12)] ring-1 ring-amber-900/5 backdrop-blur-[1px]';
 
 /**
  * A flyer that looks like it was pinned to the village notice board:
- * white paper edge, a strip of tape, slightly tilted – straightens on hover.
+ * white paper edge, tape, slightly tilted; straightens on hover.
+ * Hochformat hangs on one strip of tape, Querformat on two at the corners.
  */
 export function FlyerThumbnail({
   src,
@@ -36,12 +46,15 @@ export function FlyerThumbnail({
 }: {
   src: string;
   alt: string;
-  size?: keyof typeof THUMB_SIZES;
+  size?: ThumbSize;
   tilt?: number;
   muted?: boolean;
   onClick?: () => void;
   className?: string;
 }) {
+  const shape = getFlyerFormat(src);
+  const landscape = shape.orientation === 'landscape';
+
   return (
     <button
       type="button"
@@ -53,15 +66,22 @@ export function FlyerThumbnail({
       )}
     >
       <span
-        style={{ '--flyer-tilt': `${tilt}deg` } as React.CSSProperties}
-        className="block rotate-[var(--flyer-tilt)] rounded-[3px] bg-white p-1 shadow-[0_10px_22px_-10px_rgba(0,0,0,0.45),0_2px_6px_-2px_rgba(0,0,0,0.2)] ring-1 ring-black/5 transition-transform duration-300 ease-out group-hover/flyer:rotate-0 group-hover/flyer:scale-[1.04] motion-reduce:transition-none"
+        // wide flyers tilt less, or their corners would swing far out
+        style={{ '--flyer-tilt': `${landscape ? tilt * 0.4 : tilt}deg` } as React.CSSProperties}
+        className={cn(
+          'block rotate-[var(--flyer-tilt)] rounded-[3px] bg-white p-1 shadow-[0_10px_22px_-10px_rgba(0,0,0,0.45),0_2px_6px_-2px_rgba(0,0,0,0.2)] ring-1 ring-black/5 transition-transform duration-300 ease-out group-hover/flyer:rotate-0 motion-reduce:transition-none',
+          landscape ? 'group-hover/flyer:scale-[1.02]' : 'group-hover/flyer:scale-[1.04]'
+        )}
       >
-        <span className={cn('relative block aspect-[3/4] overflow-hidden rounded-[2px] bg-muted', THUMB_SIZES[size])}>
+        <span
+          style={{ aspectRatio: thumbnailRatio(shape) }}
+          className={cn('relative block overflow-hidden rounded-[2px] bg-muted', THUMB_SIZES[shape.orientation][size])}
+        >
           <Image
             src={src}
             alt={alt}
             fill
-            sizes={THUMB_IMAGE_SIZES[size]}
+            sizes={THUMB_IMAGE_SIZES[shape.orientation][size]}
             className={cn('object-cover object-top', muted && 'grayscale opacity-80')}
           />
           <span className="absolute inset-0 bg-gradient-to-tr from-black/5 via-transparent to-white/20" />
@@ -70,22 +90,32 @@ export function FlyerThumbnail({
           </span>
         </span>
       </span>
-      {/* tape */}
-      <span
-        aria-hidden
-        className="absolute left-1/2 top-0 h-3.5 w-1/2 max-w-12 -translate-x-1/2 rotate-[-4deg] rounded-[1px] bg-amber-50/80 shadow-[0_1px_2px_rgba(0,0,0,0.12)] ring-1 ring-amber-900/5 backdrop-blur-[1px]"
-      />
+      {landscape ? (
+        <>
+          <span aria-hidden className={cn(TAPE, 'left-[7%] w-12 rotate-[-9deg]')} />
+          <span aria-hidden className={cn(TAPE, 'right-[7%] w-12 rotate-[8deg]')} />
+        </>
+      ) : (
+        <span aria-hidden className={cn(TAPE, 'left-1/2 w-1/2 max-w-12 -translate-x-1/2 rotate-[-4deg]')} />
+      )}
     </button>
   );
 }
 
-/** Soft glow in the flyer's own colours behind the card content. */
+/**
+ * Soft glow in the flyer's own colours behind the card content: from the left, or for a
+ * Querformat flyer on phones (where it sits above the text) from the top.
+ */
 export function FlyerAmbient({ src, muted }: { src: string; muted?: boolean }) {
+  const landscape = getFlyerFormat(src).orientation === 'landscape';
   return (
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute inset-y-0 left-0 w-3/4 [mask-image:linear-gradient(to_right,black,transparent)]',
+        'pointer-events-none absolute',
+        landscape
+          ? 'inset-x-0 top-0 h-3/4 [mask-image:linear-gradient(to_bottom,black,transparent)] sm:inset-x-auto sm:inset-y-0 sm:left-0 sm:h-auto sm:w-3/4 sm:[mask-image:linear-gradient(to_right,black,transparent)]'
+          : 'inset-y-0 left-0 w-3/4 [mask-image:linear-gradient(to_right,black,transparent)]',
         muted ? 'opacity-[0.12] grayscale' : 'opacity-25'
       )}
     >
@@ -106,27 +136,45 @@ export function EventDetailsDialog({
   const club = clubs.find((c) => c.slug === event.organizer_club_slug);
   const date = parseISO(event.date);
   const time = event.time ? event.time.substring(0, 5) : null;
+  const flyerFormat = getFlyerFormat(event.flyer_url);
+  // Querformat: flyer across the top, details below. Hochformat: flyer left, details right.
+  const landscape = Boolean(event.flyer_url) && flyerFormat.orientation === 'landscape';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-5xl gap-0 overflow-y-auto p-0 sm:rounded-xl md:overflow-hidden [&>button:last-child]:rounded-full [&>button:last-child]:bg-background/90 [&>button:last-child]:p-1.5 [&>button:last-child]:opacity-100 [&>button:last-child]:shadow">
-        <div className={cn('grid', event.flyer_url && 'md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]')}>
+      <DialogContent
+        className={cn(
+          'max-h-[92vh] gap-0 overflow-y-auto p-0 sm:rounded-xl [&>button:last-child]:rounded-full [&>button:last-child]:bg-background/90 [&>button:last-child]:p-1.5 [&>button:last-child]:opacity-100 [&>button:last-child]:shadow',
+          landscape ? 'max-w-4xl' : 'max-w-5xl md:overflow-hidden'
+        )}
+      >
+        <div className={cn('grid', event.flyer_url && !landscape && 'md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]')}>
           {event.flyer_url && (
             <div className="relative flex items-center justify-center overflow-hidden bg-neutral-900 p-4 sm:p-6">
               <Image src={event.flyer_url} alt="" fill sizes="50vw" className="scale-110 object-cover opacity-40 blur-2xl" aria-hidden />
               <Image
                 src={event.flyer_url}
                 alt={`Flyer: ${event.title}`}
-                width={1200}
-                height={1600}
-                sizes="(min-width: 768px) 55vw, 100vw"
-                className="relative h-auto max-h-[60vh] w-auto rounded-sm object-contain shadow-2xl md:max-h-[84vh]"
+                width={flyerFormat.width ?? 1200}
+                height={flyerFormat.height ?? 1600}
+                sizes={landscape ? '(min-width: 896px) 896px, 100vw' : '(min-width: 768px) 55vw, 100vw'}
+                className={cn(
+                  'relative h-auto w-auto rounded-sm object-contain shadow-2xl',
+                  landscape ? 'max-h-[58vh] md:max-h-[62vh]' : 'max-h-[60vh] md:max-h-[84vh]'
+                )}
                 priority
               />
             </div>
           )}
-          <div className="flex flex-col gap-5 p-6 md:max-h-[92vh] md:overflow-y-auto md:p-8">
-            <div className="space-y-3 pr-6">
+          <div
+            className={cn(
+              'flex flex-col gap-5 p-6 md:p-8',
+              landscape
+                ? 'md:grid md:grid-cols-[minmax(0,1fr)_17rem] md:grid-rows-[auto_1fr] md:items-start md:gap-x-10 md:gap-y-4'
+                : 'md:max-h-[92vh] md:overflow-y-auto'
+            )}
+          >
+            <div className={cn('space-y-3', !landscape && 'pr-6')}>
               {club && (
                 <Link href={`/vereine/${club.slug}`} className="text-sm font-medium text-primary hover:underline">
                   {club.name.trim()}
@@ -138,7 +186,7 @@ export function EventDetailsDialog({
               </DialogDescription>
             </div>
 
-            <dl className="space-y-3 text-sm">
+            <dl className={cn('space-y-3 text-sm', landscape && 'md:col-start-2 md:row-span-2 md:row-start-1 md:rounded-lg md:bg-muted/50 md:p-4')}>
               <div className="flex items-center gap-3">
                 <dt className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                   <CalendarIcon className="h-4 w-4" />
@@ -165,7 +213,9 @@ export function EventDetailsDialog({
             </dl>
 
             {event.description && (
-              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{event.description}</p>
+              <p className={cn('whitespace-pre-line text-sm leading-relaxed text-muted-foreground', landscape && 'md:col-start-1')}>
+                {event.description}
+              </p>
             )}
 
           </div>
@@ -184,7 +234,7 @@ export function EventFlyerPreview({
   className,
 }: {
   event: Event;
-  size?: keyof typeof THUMB_SIZES;
+  size?: ThumbSize;
   tilt?: number;
   muted?: boolean;
   className?: string;
@@ -266,7 +316,11 @@ export function FlyerBoard({ events, className }: { events: Event[]; className?:
                   <span
                     key={event.id}
                     style={{ transform: `rotate(${BOARD_TILTS[index]}deg)` }}
-                    className={cn('relative block h-11 w-8 overflow-hidden rounded-[2px] bg-white shadow ring-2 ring-white', index > 0 && '-ml-3')}
+                    className={cn(
+                      'relative block overflow-hidden rounded-[2px] bg-white shadow ring-2 ring-white',
+                      getFlyerFormat(event.flyer_url).orientation === 'landscape' ? 'h-8 w-11' : 'h-11 w-8',
+                      index > 0 && '-ml-3'
+                    )}
                   >
                     <Image src={event.flyer_url!} alt="" fill sizes="32px" className="object-cover object-top" />
                   </span>
@@ -281,9 +335,15 @@ export function FlyerBoard({ events, className }: { events: Event[]; className?:
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent className="relative overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-          <div className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-6 pt-5 [scrollbar-width:thin] sm:gap-8 sm:px-6">
+          <div className="flex snap-x snap-mandatory items-start gap-6 overflow-x-auto px-5 pb-6 pt-5 [scrollbar-width:thin] sm:gap-8 sm:px-6">
             {withFlyer.map((event, index) => (
-              <div key={event.id} className="w-36 shrink-0 snap-start sm:w-44">
+              <div
+                key={event.id}
+                className={cn(
+                  'shrink-0 snap-start',
+                  getFlyerFormat(event.flyer_url).orientation === 'landscape' ? 'w-52 sm:w-64' : 'w-36 sm:w-44'
+                )}
+              >
                 <FlyerThumbnail
                   src={event.flyer_url!}
                   alt={`Flyer: ${event.title}`}

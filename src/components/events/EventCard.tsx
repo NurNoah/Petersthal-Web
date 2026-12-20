@@ -6,6 +6,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { EventFlyerPreview, FlyerAmbient } from '@/components/events/EventFlyer';
 import { clubs } from '@/lib/data';
+import { getFlyerFormat } from '@/lib/flyer/format';
 import type { Event } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -15,6 +16,8 @@ export function EventCard({ event, showClub = true }: { event: Event; showClub?:
   const hasPassed = isPast(eventDate) && !isTodayEvent;
   const club = showClub ? clubs.find(c => c.slug === event.organizer_club_slug) : undefined;
   const hasFlyer = Boolean(event.flyer_url);
+  // Querformat: banner above the text on phones, wide flyer beside it from `sm` on
+  const landscape = hasFlyer && getFlyerFormat(event.flyer_url).orientation === 'landscape';
 
   // Format time to HH:mm
   const formattedTime = event.time ? event.time.substring(0, 5) : null;
@@ -28,10 +31,13 @@ export function EventCard({ event, showClub = true }: { event: Event; showClub?:
       {hasFlyer && <FlyerAmbient src={event.flyer_url!} muted={hasPassed} />}
       <div className={cn(
         'relative grid gap-y-4 p-6',
-        hasFlyer ? 'grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-4 p-4 sm:gap-x-6 sm:p-6' : 'grid-cols-1'
+        !hasFlyer && 'grid-cols-1',
+        hasFlyer && 'gap-x-4 p-4 sm:gap-x-6 sm:p-6',
+        hasFlyer && !landscape && 'grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr]',
+        landscape && 'grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]'
       )}>
         {hasFlyer && (
-          <EventFlyerPreview event={event} size="md" tilt={-2} muted={hasPassed} className="self-start sm:row-span-2" />
+          <EventFlyerPreview event={event} size="md" tilt={-2} muted={hasPassed} className="self-start justify-self-start sm:row-span-2" />
         )}
         <div className="flex min-w-0 flex-col-reverse items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
           <div className="w-full min-w-0 flex-1 sm:w-auto">
@@ -64,7 +70,8 @@ export function EventCard({ event, showClub = true }: { event: Event; showClub?:
         {event.description && (
           <p className={cn(
             'whitespace-pre-line text-sm',
-            hasFlyer && 'col-span-2 sm:col-span-1 sm:col-start-2',
+            hasFlyer && !landscape && 'col-span-2 sm:col-span-1 sm:col-start-2',
+            landscape && 'sm:col-start-2',
             hasPassed ? 'text-muted-foreground' : 'text-foreground'
           )}>
             {event.description}

@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ADMIN_AUTH_COOKIE_NAME, verifyAdminAuthToken } from '@/lib/admin-auth';
 import { FLYER_BUCKET, getFlyerPublicPrefix, isOwnFlyerUrl } from '@/lib/flyer/constants';
+import { flyerSizeSuffix } from '@/lib/flyer/format';
 import { isPastEventDate } from '@/lib/event-dates';
 import { DEMO_EVENT_ID_PREFIX } from '@/lib/demo-events';
 
@@ -289,11 +290,12 @@ export type FlyerUploadTicket =
  * (already compressed) image directly to Supabase, so large files never pass through
  * the Next.js server and its request size limits.
  */
-export async function createFlyerUploadAction(): Promise<FlyerUploadTicket> {
+/** `size` is the pixel size of the prepared flyer; it goes into the file name (Hoch-/Querformat). */
+export async function createFlyerUploadAction(size?: { width: number; height: number }): Promise<FlyerUploadTicket> {
   try {
     await requireAdmin();
     const supabase = getSupabaseClient();
-    const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`;
+    const path = `${new Date().getFullYear()}/${crypto.randomUUID()}${flyerSizeSuffix(size?.width, size?.height)}.jpg`;
     const { data, error } = await supabase.storage.from(FLYER_BUCKET).createSignedUploadUrl(path);
 
     if (error || !data) {

@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   ImagePlus,
   Loader2,
+  RectangleHorizontal,
+  RectangleVertical,
   RefreshCw,
   Save,
   ScanText,
@@ -30,6 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { clubs } from '@/lib/data';
 import { supabase } from '@/lib/supabaseClient';
 import { FLYER_BUCKET } from '@/lib/flyer/constants';
+import { formatFromSize, getFlyerFormat, ORIENTATION_LABEL, thumbnailRatio, type FlyerFormat } from '@/lib/flyer/format';
 import { flyerClubHints } from '@/lib/flyer/club-hints';
 import { parseFlyerText, type ParsedFlyer } from '@/lib/flyer/parse';
 import { prepareFlyer, readFlyerText, type FlyerProgress, type PreparedFlyer } from '@/lib/flyer/extract';
@@ -137,6 +140,11 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
   const [autoFilled, setAutoFilled] = useState<Set<FieldKey>>(() => new Set());
   const [flyerUrl, setFlyerUrl] = useState(event?.flyer_url ?? '');
   const [flyerPreview, setFlyerPreview] = useState<string | null>(event?.flyer_url ?? null);
+  /** Hoch- or Querformat; null until known (older flyers carry no size in their name: read on load). */
+  const [flyerFormat, setFlyerFormat] = useState<FlyerFormat | null>(() => {
+    const format = getFlyerFormat(event?.flyer_url);
+    return format.width ? format : null;
+  });
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>(event?.flyer_url ? 'done' : 'idle');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [ocr, setOcr] = useState<OcrState>({ status: 'idle' });
@@ -193,6 +201,7 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
       setAutoFilled(new Set());
       setFlyerUrl('');
       setFlyerPreview(null);
+      setFlyerFormat(null);
       setUploadStatus('idle');
       setUploadError(null);
       setOcr({ status: 'idle' });
@@ -251,10 +260,10 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
     }
   };
 
-  const uploadFlyer = async (blob: Blob, runId: number) => {
+  const uploadFlyer = async (blob: Blob, size: { width: number; height: number }, runId: number) => {
     setUploadStatus('uploading');
     try {
-      const ticket = await createFlyerUploadAction();
+      const ticket = await createFlyerUploadAction(size);
       if (!ticket.ok) throw new Error(ticket.message);
       const { error } = await supabase.storage
         .from(FLYER_BUCKET)
@@ -297,10 +306,12 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
     if (runId !== runIdRef.current) return;
 
     preparedRef.current = prepared;
+    const size = { width: prepared.canvas.width, height: prepared.canvas.height };
+    setFlyerFormat(formatFromSize(size.width, size.height));
     setBlobPreview(prepared.previewUrl);
     setFlyerPreview(prepared.previewUrl);
     // Upload and text recognition run side by side.
-    void uploadFlyer(prepared.uploadBlob, runId);
+    void uploadFlyer(prepared.uploadBlob, size, runId);
     void runOcr(prepared, runId);
   };
 
@@ -328,6 +339,7 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
     setBlobPreview(null);
     setFlyerUrl('');
     setFlyerPreview(null);
+    setFlyerFormat(null);
     setUploadStatus('idle');
     setUploadError(null);
     setOcr({ status: 'idle' });
@@ -378,9 +390,23 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
           >
-            <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-md bg-white shadow-md ring-1 ring-black/5 sm:w-28">
+            <div
+              style={{ aspectRatio: thumbnailRatio(flyerFormat ?? getFlyerFormat(null)) }}
+              className={cn(
+                'relative shrink-0 self-start overflow-hidden rounded-md bg-white shadow-md ring-1 ring-black/5 transition-[width] duration-300',
+                flyerFormat?.orientation === 'landscape' ? 'w-36 sm:w-48' : 'w-24 sm:w-28'
+              )}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={flyerPreview} alt="Flyer-Vorschau" className="h-full w-full object-cover object-top" />
+              <img
+                src={flyerPreview}
+                alt="Flyer-Vorschau"
+                className="h-full w-full object-cover object-top"
+                onLoad={(e) => {
+                  const { naturalWidth, naturalHeight } = e.currentTarget;
+                  if (!flyerFormat && naturalWidth && naturalHeight) setFlyerFormat(formatFromSize(naturalWidth, naturalHeight));
+                }}
+              />
               {ocr.status === 'running' && (
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                   <div className="absolute inset-x-0 h-10 bg-gradient-to-b from-transparent via-primary/40 to-transparent animate-flyer-scan" />
@@ -395,6 +421,7 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
 
             <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
               <FlyerUploadStatus status={uploadStatus} error={uploadError} />
+              {flyerFormat && <FlyerFormatHint format={flyerFormat} />}
               <FlyerOcrStatus ocr={ocr} />
               <div className="mt-auto flex flex-wrap gap-2 pt-1">
                 <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
@@ -510,6 +537,21 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
         <SubmitButton mode={mode} disabled={isBusy} />
       </div>
     </form>
+  );
+}
+
+function FlyerFormatHint({ format }: { format: FlyerFormat }) {
+  const Icon = format.orientation === 'landscape' ? RectangleHorizontal : RectangleVertical;
+  return (
+    <p className="flex items-center gap-1.5 text-muted-foreground">
+      <Icon className="h-3.5 w-3.5" />
+      {ORIENTATION_LABEL[format.orientation]} erkannt
+      {format.width && format.height && (
+        <span className="text-xs tabular-nums text-muted-foreground/70">
+          ({format.width} × {format.height} px)
+        </span>
+      )}
+    </p>
   );
 }
 
