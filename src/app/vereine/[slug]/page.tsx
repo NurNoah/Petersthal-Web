@@ -2,12 +2,10 @@ import Image from 'next/image';
 import { clubs } from '@/lib/data';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mail, Phone, User, Calendar as CalendarIcon, Clock, MapPin, Globe, Building } from 'lucide-react';
+import { Mail, Phone, User, Calendar as CalendarIcon, Globe, Building } from 'lucide-react';
 import type { Event } from '@/lib/types';
-import { format, isPast, isFuture, isToday, parseISO } from 'date-fns';
-import { de } from 'date-fns/locale';
+import { isPast, isFuture, isToday, parseISO } from 'date-fns';
 import { Metadata } from 'next';
-import { cn } from '@/lib/utils';
 import {
   Accordion,
   AccordionContent,
@@ -15,7 +13,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { createClient } from '@supabase/supabase-js';
-import { Badge } from '@/components/ui/badge';
+import { EventCard } from '@/components/events/EventCard';
+import { withDemoEvents } from '@/lib/demo-events';
 
 type ClubPageProps = { params: Promise<{ slug: string }> };
 
@@ -62,46 +61,6 @@ export async function generateStaticParams() {
   }));
 }
 
-function EventCard({ event }: { event: Event }) {
-  const eventDate = parseISO(event.date);
-  const isTodayEvent = isToday(eventDate);
-  const hasPassed = isPast(eventDate) && !isTodayEvent;
-  const formattedTime = event.time ? event.time.substring(0, 5) : null;
-  return (
-    <Card className={cn(
-      hasPassed ? 'bg-muted/50' : '',
-      isTodayEvent ? 'border-green-500 border-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : ''
-    )}>
-      <CardHeader>
-        <CardTitle className={cn(hasPassed ? 'text-muted-foreground' : '')}>
-          {event.title}
-        </CardTitle>
-        <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
-          <Badge variant={isTodayEvent ? "default" : "outline"} className={cn("flex items-center gap-2", isTodayEvent ? "bg-green-600 hover:bg-green-700" : "")}>
-            <CalendarIcon className="h-4 w-4" />
-            {format(eventDate, "dd. MMMM yyyy", { locale: de })}
-          </Badge>
-          {formattedTime && (
-            <Badge variant="outline" className="flex items-center gap-2">
-              <Clock className="h-4 w-4" />
-              {formattedTime} Uhr
-            </Badge>
-          )}
-          <Badge variant="outline" className="flex items-center gap-2">
-            <MapPin className="h-4 w-4" />
-            {event.location}
-          </Badge>
-        </div>
-      </CardHeader>
-      {event.description && (
-        <CardContent>
-          <p className={cn('text-sm', hasPassed ? 'text-muted-foreground' : 'text-foreground')}>{event.description}</p>
-        </CardContent>
-      )}
-    </Card>
-  )
-}
-
 const InstagramIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -127,7 +86,7 @@ export default async function ClubDetailPage({ params }: ClubPageProps) {
     notFound();
   }
 
-  const { data: clubEvents, error } = await supabase
+  const { data: clubEventsData, error } = await supabase
     .from('events')
     .select('*')
     .eq('organizer_club_slug', club.slug)
@@ -136,6 +95,7 @@ export default async function ClubDetailPage({ params }: ClubPageProps) {
   if (error) {
     console.error('Error fetching club events:', error);
   }
+  const clubEvents = withDemoEvents((clubEventsData || []) as Event[], club.slug);
 
   const upcomingEvents = (clubEvents || []).filter(e => isFuture(parseISO(e.date)) || isToday(parseISO(e.date)));
   const pastEvents = (clubEvents || []).filter(e => isPast(parseISO(e.date)) && !isToday(parseISO(e.date))).reverse();
@@ -169,7 +129,7 @@ export default async function ClubDetailPage({ params }: ClubPageProps) {
                 <>
                   <h3 className="text-xl font-semibold mb-4">Kommende Veranstaltungen</h3>
                   <div className="space-y-4">
-                    {upcomingEvents.map(event => <EventCard key={event.id} event={event} />)}
+                    {upcomingEvents.map(event => <EventCard key={event.id} event={event} showClub={false} />)}
                   </div>
                 </>
               )}
@@ -183,7 +143,7 @@ export default async function ClubDetailPage({ params }: ClubPageProps) {
                       </AccordionTrigger>
                       <AccordionContent>
                         <div className="space-y-4 mt-4">
-                          {pastEvents.map(event => <EventCard key={event.id} event={event} />)}
+                          {pastEvents.map(event => <EventCard key={event.id} event={event} showClub={false} />)}
                         </div>
                       </AccordionContent>
                     </AccordionItem>

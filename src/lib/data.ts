@@ -15,7 +15,7 @@ export const restaurants: Restaurant[] = [
   {
     id: '2',
     name: 'Allgäuer Bergstube Petersthal',
-    description: 'Alpine Hüttenküche und Schweizer Klassiker – samstags Weißwurstfrühstück, sonntags Brunch. Eröffnung im Dezember.',
+    description: 'Alpine Hüttenküche und Schweizer Klassiker – samstags Weißwurstfrühstück, sonntags Brunch.',
     address: 'Thalstraße 10, 87466 Oy-Mittelberg',
     imageUrl: '/images/gastro/bergstube.jpg',
     imageHint: 'alpine restaurant',

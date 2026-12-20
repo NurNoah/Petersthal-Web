@@ -1,17 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Calendar as CalendarIcon, Clock, MapPin } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { clubs } from '@/lib/data';
 import type { Event } from '@/lib/types';
 import { format, isPast, isFuture, isToday, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
-import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import {
   Accordion,
   AccordionContent,
@@ -20,60 +14,10 @@ import {
 } from "@/components/ui/accordion"
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabaseClient';
+import { FlyerBoard } from '@/components/events/EventFlyer';
+import { EventCard } from '@/components/events/EventCard';
+import { withDemoEvents } from '@/lib/demo-events';
 
-
-function EventCard({ event }: { event: Event }) {
-  const eventDate = parseISO(event.date);
-  const isTodayEvent = isToday(eventDate);
-  const hasPassed = isPast(eventDate) && !isTodayEvent;
-  const club = clubs.find(c => c.slug === event.organizer_club_slug);
-
-  // Format time to HH:mm
-  const formattedTime = event.time ? event.time.substring(0, 5) : null;
-
-  return (
-    <Card className={cn(
-      hasPassed ? 'bg-muted/50' : '',
-      isTodayEvent ? 'border-green-500 border-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : ''
-    )}>
-      <CardHeader>
-        <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
-          <div className="min-w-0 flex-1">
-            <CardTitle className={cn(hasPassed ? 'text-muted-foreground' : '')}>
-              {event.title}
-            </CardTitle>
-            <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
-              <Badge variant={isTodayEvent ? "default" : "outline"} className={cn("flex items-center gap-2", isTodayEvent ? "bg-green-600 hover:bg-green-700" : "")}>
-                <CalendarIcon className="h-4 w-4" />
-                {format(eventDate, "EEE, dd. MMMM yyyy", { locale: de })}
-              </Badge>
-              {formattedTime && (
-                <Badge variant="outline" className="flex items-center gap-2">
-                  <Clock className="h-4 w-4" />
-                  {formattedTime} Uhr
-                </Badge>
-              )}
-              <Badge variant="outline" className="flex items-center gap-2">
-                <MapPin className="h-4 w-4" />
-                {event.location}
-              </Badge>
-            </div>
-          </div>
-          {club && (
-            <Badge variant={hasPassed ? "outline" : "secondary"} asChild className="shrink-0">
-              <Link href={`/vereine/${club.slug}`}>{club.name}</Link>
-            </Badge>
-          )}
-        </div>
-      </CardHeader>
-      {event.description && (
-        <CardContent>
-          <p className={cn('text-sm', hasPassed ? 'text-muted-foreground' : 'text-foreground')}>{event.description}</p>
-        </CardContent>
-      )}
-    </Card>
-  )
-}
 
 function EventList({ eventsToShow }: { eventsToShow: Event[] }) {
   if (eventsToShow.length === 0) {
@@ -97,7 +41,7 @@ export default function VeranstaltungenPage() {
       if (error) {
         console.error('Error fetching events:', error);
       } else {
-        setEvents(data as Event[]);
+        setEvents(withDemoEvents(data as Event[]));
       }
     };
     fetchEvents();
@@ -131,6 +75,7 @@ export default function VeranstaltungenPage() {
           <TabsTrigger value="month">Monatsansicht</TabsTrigger>
         </TabsList>
         <TabsContent value="list">
+          <FlyerBoard events={upcomingEvents} className="mt-6" />
           <div className="mt-6 space-y-4">
             <h2 className="text-2xl font-bold font-headline">Kommende Veranstaltungen</h2>
             {upcomingEvents.length > 0 ? (

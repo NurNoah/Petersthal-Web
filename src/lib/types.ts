@@ -11,6 +11,7 @@ export interface Event {
   location: string;
   description: string;
   organizer_club_slug?: string; // Optional slug of the organizing club
+  flyer_url?: string | null; // Public URL of the event flyer (Supabase Storage)
 }
 
 export interface Restaurant {

@@ -96,8 +96,23 @@ export default {
             height: '0',
           },
         },
+        'collapsible-down': {
+          from: { height: '0' },
+          to: { height: 'var(--radix-collapsible-content-height)' },
+        },
+        'collapsible-up': {
+          from: { height: 'var(--radix-collapsible-content-height)' },
+          to: { height: '0' },
+        },
+        'flyer-scan': {
+          '0%': { top: '-2.5rem' },
+          '100%': { top: '100%' },
+        },
       },
       animation: {
+        'flyer-scan': 'flyer-scan 1.6s ease-in-out infinite',
+        'collapsible-down': 'collapsible-down 0.3s ease-out',
+        'collapsible-up': 'collapsible-up 0.25s ease-out',
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
       },

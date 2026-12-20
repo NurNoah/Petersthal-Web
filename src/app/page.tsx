@@ -20,6 +20,9 @@ import Autoplay from 'embla-carousel-autoplay';
 import { ClubCard } from '@/components/shared/ClubCard';
 import type { Event } from '@/lib/types';
 import { supabase } from '@/lib/supabaseClient';
+import { EventFlyerPreview, FlyerAmbient } from '@/components/events/EventFlyer';
+import { cn } from '@/lib/utils';
+import { withDemoEvents } from '@/lib/demo-events';
 import { Badge } from '@/components/ui/badge';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Line, LineChart, YAxis } from 'recharts';
@@ -420,15 +423,6 @@ function RottachseeWidget() {
                 Messwerte: {lakeData.source.historyName}
                 <ExternalLink className="h-3 w-3" />
               </a>
-              <a
-                href={lakeData.source.storageUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:underline"
-              >
-                Speicherdaten: {lakeData.source.storageName}
-                <ExternalLink className="h-3 w-3" />
-              </a>
             </div>
           </div>
         ) : (
@@ -457,7 +451,7 @@ function UpcomingEventsWidget() {
       if (error) {
         console.error('Error fetching events:', error);
       } else {
-        const futureEvents = data
+        const futureEvents = withDemoEvents(data as Event[])
           .filter(event => isFuture(parseISO(event.date)) || isToday(parseISO(event.date)))
           .slice(0, 3);
         setUpcomingEvents(futureEvents);
@@ -477,30 +471,49 @@ function UpcomingEventsWidget() {
             const formattedTime = event.time ? event.time.substring(0, 5) : null;
             const isTodayEvent = isToday(parseISO(event.date));
             return (
-              <Card key={event.id} className={isTodayEvent ? "border-green-500 border-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]" : ""}>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-xl">
-                    {event.title}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <Badge variant={isTodayEvent ? "default" : "outline"} className={`flex items-center gap-2 ${isTodayEvent ? "bg-green-600 hover:bg-green-700" : ""}`}>
-                      <CalendarIcon className="h-4 w-4" />
-                      {isTodayEvent ? 'Heute' : format(parseISO(event.date), "EEE, dd. MMMM yyyy", { locale: de })}
-                    </Badge>
-                    {formattedTime && (
-                      <Badge variant="outline" className="flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
-                        {formattedTime} Uhr
+              <Card
+                key={event.id}
+                className={cn(
+                  'relative overflow-hidden',
+                  isTodayEvent && 'border-green-500 border-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]'
+                )}
+              >
+                {event.flyer_url && <FlyerAmbient src={event.flyer_url} />}
+                <div className="relative flex items-start gap-3 p-4 sm:gap-4 sm:p-6">
+                  {event.flyer_url && <EventFlyerPreview event={event} size="sm" tilt={-2.5} className="self-center" />}
+                  <div className="min-w-0 flex-1">
+                    <CardTitle className="text-xl leading-tight hyphens-auto break-words">
+                      {event.title}
+                    </CardTitle>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                      <Badge variant={isTodayEvent ? "default" : "outline"} className={cn('flex items-center gap-2 whitespace-nowrap', isTodayEvent ? 'bg-green-600 hover:bg-green-700' : 'bg-background/70')}>
+                        <CalendarIcon className="h-4 w-4" />
+                        {isTodayEvent ? 'Heute' : (
+                          <>
+                            {/* short month on phones so the date never wraps next to the flyer */}
+                            <span className="sm:hidden">{format(parseISO(event.date), "EEE, d. MMM yyyy", { locale: de })}</span>
+                            <span className="hidden sm:inline">{format(parseISO(event.date), "EEE, dd. MMMM yyyy", { locale: de })}</span>
+                          </>
+                        )}
                       </Badge>
+                      {formattedTime && (
+                        <Badge variant="outline" className="flex items-center gap-2 whitespace-nowrap bg-background/70">
+                          <Clock className="h-4 w-4" />
+                          {formattedTime} Uhr
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className="flex items-center gap-2 bg-background/70">
+                        <MapPin className="h-4 w-4" />
+                        {event.location}
+                      </Badge>
+                    </div>
+                    {event.description && (
+                      <p className="mt-2 line-clamp-1 text-sm text-muted-foreground sm:mt-3 lg:line-clamp-2" title={event.description}>
+                        {event.description}
+                      </p>
                     )}
-                    <Badge variant="outline" className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" />
-                      {event.location}
-                    </Badge>
                   </div>
-                </CardContent>
+                </div>
               </Card>
             )
           })
