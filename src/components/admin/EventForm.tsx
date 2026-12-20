@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ImagePlus,
   Loader2,
+  Plus,
   RectangleHorizontal,
   RectangleVertical,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert,
+  X,
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -87,6 +89,17 @@ function valuesFromEvent(event?: Event): Values {
   };
 }
 
+/** A further day of the same event (each one is saved as its own event). */
+type ExtraSlot = { id: number; date: string; time: string };
+
+/** The day after `date` (YYYY-MM-DD), or '' when `date` is empty. */
+function nextDay(date: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
 type UploadStatus = 'idle' | 'preparing' | 'uploading' | 'done' | 'error';
 type OcrState =
   | { status: 'idle' }
@@ -138,6 +151,8 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
 
   const [values, setValues] = useState<Values>(() => valuesFromEvent(event));
   const [autoFilled, setAutoFilled] = useState<Set<FieldKey>>(() => new Set());
+  const [extraSlots, setExtraSlots] = useState<ExtraSlot[]>([]);
+  const slotIdRef = useRef(0);
   const [flyerUrl, setFlyerUrl] = useState(event?.flyer_url ?? '');
   const [flyerPreview, setFlyerPreview] = useState<string | null>(event?.flyer_url ?? null);
   /** Hoch- or Querformat; null until known (older flyers carry no size in their name: read on load). */
@@ -199,6 +214,7 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
       setBlobPreview(null);
       setValues(EMPTY_VALUES);
       setAutoFilled(new Set());
+      setExtraSlots([]);
       setFlyerUrl('');
       setFlyerPreview(null);
       setFlyerFormat(null);
@@ -351,6 +367,16 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
     setIsDragging(false);
     void handleFile(dragEvent.dataTransfer.files?.[0]);
   };
+
+  const addSlot = () => {
+    setExtraSlots((prev) => {
+      const last = prev.at(-1) ?? { date: valuesRef.current.eventDate, time: valuesRef.current.eventTime };
+      return [...prev, { id: ++slotIdRef.current, date: nextDay(last.date), time: last.time }];
+    });
+  };
+  const updateSlot = (slotId: number, patch: Partial<Omit<ExtraSlot, 'id'>>) =>
+    setExtraSlots((prev) => prev.map((slot) => (slot.id === slotId ? { ...slot, ...patch } : slot)));
+  const removeSlot = (slotId: number) => setExtraSlots((prev) => prev.filter((slot) => slot.id !== slotId));
 
   const isBusy = uploadStatus === 'preparing' || uploadStatus === 'uploading';
   const fieldId = (key: FieldKey) => `${id}-${key}`;
@@ -506,19 +532,71 @@ export function EventForm({ mode = 'create', event, onSuccess, secondaryAction }
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <FieldLabel htmlFor={fieldId('eventDate')} auto={autoFilled.has('eventDate')}>
-            Datum *
-          </FieldLabel>
-          <Input {...inputProps('eventDate')} type="date" required />
+      <div className="space-y-2">
+        <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_2.5rem] items-end gap-x-2 gap-y-2 sm:gap-x-4">
+          <div className="space-y-2">
+            <FieldLabel htmlFor={fieldId('eventDate')} auto={autoFilled.has('eventDate')}>
+              Datum *
+            </FieldLabel>
+            <Input {...inputProps('eventDate')} type="date" required />
+          </div>
+          <div className="space-y-2">
+            <FieldLabel htmlFor={fieldId('eventTime')} auto={autoFilled.has('eventTime')}>
+              Uhrzeit *
+            </FieldLabel>
+            <Input {...inputProps('eventTime')} type="time" required />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={addSlot}
+            aria-label="Weiteren Tag hinzufügen"
+            title="Weiteren Tag hinzufügen"
+            className="text-primary"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+
+          {extraSlots.map((slot, index) => (
+            <div key={slot.id} className="contents animate-in fade-in slide-in-from-top-1">
+              <Input
+                type="date"
+                name="extraDate"
+                value={slot.date}
+                required
+                aria-label={`Datum Tag ${index + 2}`}
+                onChange={(e) => updateSlot(slot.id, { date: e.target.value })}
+              />
+              <Input
+                type="time"
+                name="extraTime"
+                value={slot.time}
+                required
+                aria-label={`Uhrzeit Tag ${index + 2}`}
+                onChange={(e) => updateSlot(slot.id, { time: e.target.value })}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => removeSlot(slot.id)}
+                aria-label={`Tag ${index + 2} entfernen`}
+                title="Tag entfernen"
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
         </div>
-        <div className="space-y-2">
-          <FieldLabel htmlFor={fieldId('eventTime')} auto={autoFilled.has('eventTime')}>
-            Uhrzeit *
-          </FieldLabel>
-          <Input {...inputProps('eventTime')} type="time" required />
-        </div>
+        {extraSlots.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {mode === 'edit'
+              ? `Die ${extraSlots.length === 1 ? 'weitere Tag wird' : `${extraSlots.length} weiteren Tage werden`} als eigene Termine mit denselben Angaben und demselben Flyer angelegt.`
+              : `Es werden ${extraSlots.length + 1} Termine mit denselben Angaben und demselben Flyer angelegt, einer pro Tag.`}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">

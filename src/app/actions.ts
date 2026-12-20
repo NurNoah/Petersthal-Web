@@ -65,6 +65,43 @@ function toEventRow(data: z.infer<typeof eventSchema>) {
   };
 }
 
+type Slot = { date: string; time: string };
+
+/**
+ * The further days entered with "+" in the form (extraDate / extraTime pairs).
+ * Each becomes its own event with the same details. Duplicates of `main` or of each other are dropped.
+ */
+function readExtraSlots(data: FormData, main: Slot): { slots: Slot[] } | { error: string } {
+  const dates = data.getAll('extraDate').map(String);
+  const times = data.getAll('extraTime').map(String);
+  const seen = new Set([`${main.date} ${main.time}`]);
+  const slots: Slot[] = [];
+  for (let i = 0; i < Math.max(dates.length, times.length); i++) {
+    const date = (dates[i] ?? '').trim();
+    const time = (times[i] ?? '').trim();
+    if (!date && !time) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !time) {
+      return { error: `Bitte für Tag ${i + 2} Datum und Uhrzeit angeben.` };
+    }
+    const key = `${date} ${time}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    slots.push({ date, time });
+  }
+  return { slots };
+}
+
+/** Deletes a flyer file only when no event uses it any more (days of one event share their flyer). */
+async function removeFlyerIfUnused(supabase: SupabaseClient, url: string | null | undefined) {
+  if (!isOwnFlyerUrl(url)) return;
+  const { count, error } = await supabase
+    .from('events')
+    .select('id', { count: 'exact', head: true })
+    .eq('flyer_url', url);
+  if (error || (count ?? 0) > 0) return;
+  await removeFlyer(supabase, url);
+}
+
 function isMissingFlyerColumn(message: string) {
   return /flyer_url/i.test(message);
 }
@@ -107,11 +144,17 @@ export async function saveEventAction(
       };
     }
 
+    const extra = readExtraSlots(data, { date: parsed.data.eventDate, time: parsed.data.eventTime });
+    if ('error' in extra) {
+      return { message: 'Ungültige Formulardaten zum Speichern.', issues: [extra.error] };
+    }
+
     const row: Record<string, unknown> = toEventRow(parsed.data);
     // Only send flyer_url when there is one, so saving keeps working before the migration ran.
     if (parsed.data.flyerUrl) row.flyer_url = parsed.data.flyerUrl;
+    const rows = [row, ...extra.slots.map((slot) => ({ ...row, ...slot }))];
 
-    const { error } = await supabase.from('events').insert([row]);
+    const { error } = await supabase.from('events').insert(rows);
 
     if (error) {
       return {
@@ -123,7 +166,10 @@ export async function saveEventAction(
     revalidateEventPages([row.organizer_club_slug as string | null]);
 
     return {
-      message: `Veranstaltung "${parsed.data.eventName}" erfolgreich gespeichert!`,
+      message:
+        rows.length > 1
+          ? `Veranstaltung "${parsed.data.eventName}" an ${rows.length} Tagen gespeichert!`
+          : `Veranstaltung "${parsed.data.eventName}" erfolgreich gespeichert!`,
     };
   } catch (e: unknown) {
     return errorState(e);
@@ -170,6 +216,11 @@ export async function updateEventAction(
       return { message: 'Fehler: Vergangene Veranstaltungen können nicht mehr bearbeitet werden.', issues: [] };
     }
 
+    const extra = readExtraSlots(data, { date: parsed.data.eventDate, time: parsed.data.eventTime });
+    if ('error' in extra) {
+      return { message: 'Ungültige Formulardaten zum Speichern.', issues: [extra.error] };
+    }
+
     const row: Record<string, unknown> = toEventRow(parsed.data);
     const newFlyerUrl = parsed.data.flyerUrl || null;
     const hasFlyerColumn = 'flyer_url' in existing;
@@ -189,14 +240,30 @@ export async function updateEventAction(
       };
     }
 
+    // Further days entered while editing become new events with the same details.
+    if (extra.slots.length > 0) {
+      const { error: insertError } = await supabase
+        .from('events')
+        .insert(extra.slots.map((slot) => ({ ...row, ...slot })));
+      if (insertError) {
+        return {
+          message: 'Der Termin wurde aktualisiert, aber die weiteren Tage konnten nicht angelegt werden.',
+          issues: [insertError.message],
+        };
+      }
+    }
+
     if (hasFlyerColumn && existing.flyer_url && existing.flyer_url !== newFlyerUrl) {
-      await removeFlyer(supabase, existing.flyer_url);
+      await removeFlyerIfUnused(supabase, existing.flyer_url);
     }
 
     revalidateEventPages([existing.organizer_club_slug, row.organizer_club_slug as string | null]);
 
     return {
-      message: `Veranstaltung "${parsed.data.eventName}" wurde aktualisiert.`,
+      message:
+        extra.slots.length > 0
+          ? `Veranstaltung "${parsed.data.eventName}" wurde aktualisiert und an ${extra.slots.length} weiteren ${extra.slots.length === 1 ? 'Tag' : 'Tagen'} angelegt.`
+          : `Veranstaltung "${parsed.data.eventName}" wurde aktualisiert.`,
     };
   } catch (e: unknown) {
     return errorState(e);
@@ -252,7 +319,7 @@ export async function deleteEventAction(
       };
     }
 
-    await removeFlyer(supabase, existing.flyer_url);
+    await removeFlyerIfUnused(supabase, existing.flyer_url);
     revalidateEventPages([existing.organizer_club_slug]);
 
     return {

@@ -340,7 +340,15 @@ export function FlyerBoard({ events, className }: { events: Event[]; className?:
     window.localStorage.setItem(BOARD_STORAGE_KEY, open ? '1' : '0');
   };
 
-  const withFlyer = events.filter((event) => event.flyer_url);
+  // An event on several days has one entry per day, all with the same flyer: pin it once
+  // (the earliest day) and note how many more days there are.
+  const moreDays = new Map<string, number>();
+  const withFlyer = events.filter((event) => {
+    if (!event.flyer_url) return false;
+    const seen = moreDays.get(event.flyer_url);
+    moreDays.set(event.flyer_url, seen === undefined ? 0 : seen + 1);
+    return seen === undefined;
+  });
   if (withFlyer.length < 2) return null;
   const openEvent = withFlyer.find((event) => event.id === openId);
 
@@ -422,6 +430,11 @@ export function FlyerBoard({ events, className }: { events: Event[]; className?:
                 >
                   <span className="block text-xs font-semibold uppercase tracking-wide text-primary">
                     {format(parseISO(event.date), 'EEE, d. MMM', { locale: de })}
+                    {(moreDays.get(event.flyer_url!) ?? 0) > 0 && (
+                      <span className="font-medium normal-case tracking-normal text-muted-foreground">
+                        {' '}+{moreDays.get(event.flyer_url!)} {moreDays.get(event.flyer_url!) === 1 ? 'Tag' : 'Tage'}
+                      </span>
+                    )}
                   </span>
                   <span className="line-clamp-2 text-sm font-medium leading-snug hover:underline">{event.title}</span>
                 </button>
